@@ -13,3 +13,28 @@ function advance(id){const o=orders.find(o=>o.id===id);if(o&&o.status<2){o.statu
 function saveCap(){const n=Number(document.querySelector('#cap').value);if(Number.isInteger(n)&&n>=1&&n<=999){const old=cap;cap=n;if(!persist())cap=old;admin()}else alert('1〜999の整数を入力してください')}
 function clearDemo(){if(confirm("試験注文をすべて消去しますか？")){const old=orders;orders=[];if(!persist())orders=old;admin()}}
 function route(){const a=location.hash==='#admin';document.querySelector('#adminLink').hidden=a;load();if(a)admin();else{qty=[0,0];order={};shop();}}window.addEventListener('hashchange',route);route();</script></html>
+<script>
+const supabaseUrl =
+  'https://ukgzbakmuaewsninfypp.supabase.co';
+
+const supabaseKey =
+  'sb_publishable_9zpOshgXoBqO0S2ZNy3Guw_On5fRb0m';
+
+async function testConnection() {
+  try {
+    const r = await fetch(
+      supabaseUrl + '/rest/v1/',
+      {headers: {apikey: supabaseKey}}
+    );
+    alert('接続結果：' + r.status);
+  } catch (e) {
+    alert('接続できませんでした');
+  }
+}
+
+const testButton = document.createElement('button');
+testButton.textContent = 'データベース接続テスト';
+testButton.className = 'full secondary';
+testButton.onclick = testConnection;
+document.querySelector('main').append(testButton);
+</script>
