@@ -26,7 +26,7 @@ async function testConnection() {
       supabaseUrl + '/rest/v1/',
       {headers: {apikey: supabaseKey}}
     );
-    alert('接続結果：' + r.status);
+    alert('接続結果：' + r.status + '\n' + await r.text());
   } catch (e) {
     alert('接続できませんでした');
   }
