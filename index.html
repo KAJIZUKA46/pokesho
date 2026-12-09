@@ -138,3 +138,83 @@ receipt = async function () {
   }
 };
 </script>
+<script>
+let ownerToken = null;
+
+admin = function () {
+  ownerToken = null;
+  s.innerHTML = `
+    <h2>店主専用ログイン</h2>
+    <p>大南食品・注文管理</p>
+    <form id="ownerLogin">
+      <label>メールアドレス
+        <input name="email" type="email" required>
+      </label>
+      <label>パスワード
+        <input name="password" type="password" required>
+      </label>
+      <button class="full">ログイン</button>
+    </form>
+    <p id="loginMessage"></p>
+    <button class="full secondary"
+      onclick="location.hash='shop'">
+      お客様画面へ
+    </button>
+  `;
+
+  document.querySelector('#ownerLogin').onsubmit =
+    async function (e) {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const data = new FormData(form);
+      const button = form.querySelector('button');
+      const message = document.querySelector('#loginMessage');
+      button.disabled = true;
+      message.textContent = '確認中です…';
+
+      try {
+        const r = await fetch(
+          supabaseUrl + '/auth/v1/token?grant_type=password',
+          {
+            method: 'POST',
+            headers: {
+              apikey: supabaseKey,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              email: data.get('email'),
+              password: data.get('password')
+            })
+          }
+        );
+
+        if (!r.ok) throw new Error();
+
+        const result = await r.json();
+        form.reset();
+
+        if (location.hash !== '#admin') return;
+
+        ownerToken = result.access_token;
+
+        s.innerHTML = `
+          <h2>ログイン成功</h2>
+          <p>店主用の認証が完了しました。</p>
+          <button class="full secondary"
+            onclick="admin()">ログアウト</button>
+        `;
+      } catch (e) {
+        message.textContent =
+          'ログインできませんでした。入力内容をご確認ください。';
+      } finally {
+        button.disabled = false;
+      }
+    };
+};
+
+window.addEventListener('hashchange', function () {
+  if (location.hash !== '#admin') ownerToken = null;
+});
+
+if (location.hash === '#admin') admin();
+</script>
