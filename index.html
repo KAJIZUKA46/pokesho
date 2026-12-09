@@ -23,7 +23,7 @@ const supabaseKey =
 async function testConnection() {
   try {
     const r = await fetch(
-      supabaseUrl + '/rest/v1/',
+      supabaseUrl + '/rest/v1/orders?select=id&limit=0',
       {headers: {apikey: supabaseKey}}
     );
     alert('接続結果：' + r.status + '\n' + await r.text());
