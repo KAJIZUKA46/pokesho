@@ -38,3 +38,36 @@ testButton.className = 'full secondary';
 testButton.onclick = testConnection;
 document.querySelector('main').append(testButton);
 </script>
+<script>
+testButton.onclick = async function () {
+  if (!confirm('試験注文を1件送信しますか？')) return;
+
+  const date = new Date(Date.now() + 86400000)
+    .toLocaleDateString('sv-SE', {timeZone:'Asia/Tokyo'});
+
+  try {
+    const r = await fetch(
+      supabaseUrl + '/rest/v1/rpc/create_demo_order',
+      {
+        method: 'POST',
+        headers: {
+          apikey: supabaseKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          p_qty1: 1,
+          p_qty2: 0,
+          p_pickup_date: date,
+          p_pickup_time: '11:00'
+        })
+      }
+    );
+
+    const result = await r.text();
+    alert('接続結果：' + r.status + '\n' + result);
+  } catch (e) {
+    alert('通信エラー：' + e.message);
+  }
+};
+testButton.textContent = 'データベース注文テスト';
+</script>
