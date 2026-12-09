@@ -71,3 +71,70 @@ testButton.onclick = async function () {
 };
 testButton.textContent = 'データベース注文テスト';
 </script>
+
+<script>
+let sendingOrder = false;
+
+receipt = async function () {
+  if (sendingOrder) return;
+
+  const match = order.date.match(
+    /(\d{4})\/(\d{1,2})\/(\d{1,2})/
+  );
+
+  if (!match) {
+    alert('受取日を確認してください');
+    return;
+  }
+
+  const date = match[1] + '-' +
+    match[2].padStart(2, '0') + '-' +
+    match[3].padStart(2, '0');
+
+  sendingOrder = true;
+  const buttons = s.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+
+  try {
+    const r = await fetch(
+      supabaseUrl + '/rest/v1/rpc/create_demo_order',
+      {
+        method: 'POST',
+        headers: {
+          apikey: supabaseKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          p_qty1: qty[0],
+          p_qty2: qty[1],
+          p_pickup_date: date,
+          p_pickup_time: order.time
+        })
+      }
+    );
+
+    if (!r.ok) {
+      throw new Error(await r.text());
+    }
+
+    const number = await r.json();
+    const id = 'DEMO-' +
+      String(number).padStart(4, '0');
+
+    s.innerHTML =
+      '<h2>模擬受付が完了しました</h2>' +
+      '<p style="text-align:center">受付番号</p>' +
+      '<div class="receipt">' + id + '</div>' +
+      items() +
+      '<p>受取：' + esc(order.date) +
+      ' ' + esc(order.time) + '</p>' +
+      '<p>試験注文を保存しました。実際の決済は行われていません。</p>' +
+      '<button class="full secondary" onclick="qty=[0,0];order={};shop()">最初に戻る</button>';
+
+  } catch (e) {
+    alert('受付結果を確認できませんでした。再注文せず、管理者に確認してください。');
+  } finally {
+    sendingOrder = false;
+  }
+};
+</script>
