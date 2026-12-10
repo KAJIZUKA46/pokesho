@@ -679,7 +679,7 @@ new MutationObserver(showFutureProductionPlan)
     if (document.getElementById('capacitySettings')) return;
 
     const heading = s.querySelector('h2');
-    if (!heading || heading.textContent.trim() !== '注文管理') return;
+    if (!heading || heading.textContent.trim() !== '店主専用・注文管理') return;
     if (s.textContent.includes('読み込み中')) return;
 
     const token = ownerToken;
