@@ -218,3 +218,75 @@ window.addEventListener('hashchange', function () {
 
 if (location.hash === '#admin') admin();
 </script>
+<script>
+(function () {
+  const params = new URLSearchParams(
+    location.hash.slice(1)
+  );
+  if (params.get('type') !== 'recovery') return;
+
+  const token = params.get('access_token');
+  history.replaceState(null, '', location.pathname);
+
+  if (!token) {
+    s.textContent = '再設定リンクが無効です。';
+    return;
+  }
+
+  s.innerHTML = `
+    <h2>店主用パスワード再設定</h2>
+    <form id="resetForm">
+      <label>新しいパスワード
+        <input name="password" type="password"
+          minlength="12" required
+          autocomplete="new-password">
+      </label>
+      <button class="full">パスワードを設定する</button>
+    </form>
+    <p id="resetMessage"></p>
+  `;
+
+  document.querySelector('#resetForm').onsubmit =
+    async function (e) {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const button = form.querySelector('button');
+      const message = document.querySelector('#resetMessage');
+      button.disabled = true;
+
+      try {
+        const r = await fetch(
+          supabaseUrl + '/auth/v1/user',
+          {
+            method: 'PUT',
+            headers: {
+              apikey: supabaseKey,
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              password: new FormData(form).get('password')
+            })
+          }
+        );
+
+        if (!r.ok) throw new Error();
+
+        form.reset();
+        s.innerHTML = `
+          <h2>パスワード設定完了</h2>
+          <p>新しいパスワードでログインしてください。</p>
+          <button class="full"
+            onclick="location.hash='admin'">
+            ログイン画面へ
+          </button>
+        `;
+      } catch (e) {
+        message.textContent =
+          '設定できませんでした。再設定リンクや入力内容をご確認ください。';
+      } finally {
+        button.disabled = false;
+      }
+    };
+})();
+</script>
