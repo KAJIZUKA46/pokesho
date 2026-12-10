@@ -592,3 +592,83 @@ function showProductionPlan() {
 new MutationObserver(showProductionPlan)
   .observe(s, {childList:true, subtree:true});
 </script>
+
+<script>
+function showFutureProductionPlan() {
+  if (location.hash !== '#admin' || !ownerToken) return;
+
+  const today = new Date().toLocaleDateString('ja-JP', {
+    timeZone: 'Asia/Tokyo'
+  });
+
+  const dateKey = value => value.split('/').map(Number)
+    .reduce((a, n) => a * 100 + n, 0);
+
+  const cards = Array.from(s.querySelectorAll('article'));
+  if (!cards.length) return;
+
+  const totals = new Map();
+
+  cards.forEach(card => {
+    const lines = Array.from(card.querySelectorAll('p'));
+    const status = lines.find(p =>
+      p.textContent.startsWith('状況：'));
+
+    if (!status || !status.textContent.includes('準備待ち')) return;
+
+    const match = card.textContent.match(
+      /受取[：:]\s*(\d{4}\/\d{1,2}\/\d{1,2})/
+    );
+
+    if (!match || dateKey(match[1]) <= dateKey(today)) return;
+
+    const date = match[1];
+    if (!totals.has(date)) totals.set(date, new Map());
+
+    lines.forEach(p => {
+      const item = p.textContent.trim().match(
+        /^(.+?)\s*[×]\s*(\d+)$/
+      );
+
+      if (!item || Number(item[2]) === 0) return;
+
+      const products = totals.get(date);
+      const name = item[1].trim();
+
+      products.set(name,
+        (products.get(name) || 0) + Number(item[2]));
+    });
+  });
+
+  let plan = document.getElementById('futureProductionPlan');
+
+  if (!plan) {
+    plan = document.createElement('section');
+    plan.id = 'futureProductionPlan';
+    plan.style.cssText =
+      'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
+    cards[0].before(plan);
+  }
+
+  const content = '<h2>明日以降の製造予定</h2>' +
+    Array.from(totals.entries())
+      .sort((a, b) => dateKey(a[0]) - dateKey(b[0]))
+      .map(([date, products]) =>
+        '<h3>' + esc(date) + '</h3>' +
+        Array.from(products.entries())
+          .map(([name, quantity]) =>
+            '<p>' + esc(name) + '：<b>' +
+            quantity + '点</b></p>'
+          ).join('')
+      ).join('') +
+    (totals.size ? '' : '<p>準備待ちの注文はありません。</p>');
+
+  if (plan.dataset.content !== content) {
+    plan.dataset.content = content;
+    plan.innerHTML = content;
+  }
+}
+
+new MutationObserver(showFutureProductionPlan)
+  .observe(s, {childList:true, subtree:true});
+</script>
