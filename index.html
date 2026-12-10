@@ -672,3 +672,118 @@ function showFutureProductionPlan() {
 new MutationObserver(showFutureProductionPlan)
   .observe(s, {childList:true, subtree:true});
 </script>
+<script>
+(function () {
+  function showCapacitySettings() {
+    if (location.hash !== '#admin' || !ownerToken) return;
+    if (document.getElementById('capacitySettings')) return;
+
+    const heading = s.querySelector('h2');
+    if (!heading || heading.textContent.trim() !== '注文管理') return;
+    if (s.textContent.includes('読み込み中')) return;
+
+    const token = ownerToken;
+    const url = supabaseUrl +
+      '/rest/v1/shop_capacity_settings?shop_id=eq.dainan';
+
+    const headers = {
+      apikey: supabaseKey,
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    };
+
+    const panel = document.createElement('section');
+    panel.id = 'capacitySettings';
+    panel.style.cssText =
+      'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
+
+    panel.innerHTML = `
+      <h2>1日の注文受付上限</h2>
+      <p>無理なく製造できる数量を設定してください。</p>
+      <input id="dailyCapacity" type="number"
+        min="1" max="999" disabled>
+      <button class="full" id="saveDailyCapacity" disabled>
+        受付上限を保存する
+      </button>
+      <p id="capacityMessage">読み込み中...</p>
+    `;
+
+    heading.after(panel);
+
+    const input = panel.querySelector('#dailyCapacity');
+    const button = panel.querySelector('#saveDailyCapacity');
+    const message = panel.querySelector('#capacityMessage');
+
+    async function loadCapacity() {
+      try {
+        const r = await fetch(
+          url + '&select=daily_capacity',
+          { headers }
+        );
+
+        if (!r.ok) throw new Error();
+        const data = await r.json();
+        if (data.length !== 1) throw new Error();
+
+        input.value = data[0].daily_capacity;
+        input.disabled = false;
+        button.disabled = false;
+        message.textContent = '現在の受付上限です。';
+      } catch (e) {
+        message.textContent = '設定を読み込めませんでした。';
+      }
+    }
+
+    button.onclick = async function () {
+      if (ownerToken !== token) return;
+
+      const value = Number(input.value);
+
+      if (!Number.isInteger(value) ||
+          value < 1 || value > 999) {
+        message.textContent =
+          '1〜999の整数を入力してください。';
+        return;
+      }
+
+      button.disabled = true;
+
+      try {
+        const r = await fetch(url, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify({
+            daily_capacity: value
+          })
+        });
+
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+        if (data.length !== 1 ||
+            data[0].daily_capacity !== value) {
+          throw new Error();
+        }
+
+        message.textContent =
+          '受付上限を ' + value + ' に変更しました。';
+      } catch (e) {
+        message.textContent =
+          '保存結果を確認できませんでした。';
+      } finally {
+        button.disabled = false;
+      }
+    };
+
+    loadCapacity();
+  }
+
+  new MutationObserver(showCapacitySettings)
+    .observe(s, {childList:true, subtree:true});
+
+  showCapacitySettings();
+})();
+</script>
