@@ -519,3 +519,76 @@ new MutationObserver(function () {
   });
 }).observe(s, {childList:true, subtree:true});
 </script>
+<script>
+function showProductionPlan() {
+  if (location.hash !== '#admin' || !ownerToken) return;
+
+  const cards = Array.from(s.querySelectorAll('article'));
+  if (!cards.length) return;
+
+  const today = new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric'
+  }).format(new Date());
+
+  const totals = new Map();
+
+  cards.forEach(card => {
+    const lines = Array.from(card.querySelectorAll('p'))
+      .map(p => p.textContent.trim());
+
+    const pickup = lines.find(t => t.startsWith('受取：'));
+    const status = lines.find(t => t.startsWith('状況：'));
+
+    if (!pickup || !status) return;
+    if (!status.includes('準備待ち')) return;
+
+    const date = pickup.match(/(\d{4})\/(\d+)\/(\d+)/);
+    if (!date) return;
+
+    const day = `${date[1]}/${Number(date[2])}/${Number(date[3])}`;
+    if (day !== today) return;
+
+    lines.forEach(line => {
+      const item = line.match(/^(.+?)\s*×\s*(\d+)$/);
+      if (!item) return;
+
+      const name = item[1].trim();
+      const quantity = Number(item[2]);
+
+      if (quantity > 0) {
+        totals.set(name, (totals.get(name) || 0) + quantity);
+      }
+    });
+  });
+
+  let plan = document.getElementById('productionPlan');
+
+  if (!plan) {
+    plan = document.createElement('section');
+    plan.id = 'productionPlan';
+    plan.style.cssText =
+      'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
+    cards[0].before(plan);
+  }
+
+  const content = `
+    <h2>本日の製造予定</h2>
+    <p>${esc(today)}</p>
+    <small>準備待ちの注文を集計しています</small>
+    ${Array.from(totals.entries()).map(([name, quantity]) =>
+      `<p>${esc(name)}：<b style="font-size:22px">${quantity}点</b></p>`
+    ).join('') || '<p>準備待ちの商品はありません。</p>'}
+  `;
+
+  if (plan.dataset.content !== content) {
+    plan.dataset.content = content;
+    plan.innerHTML = content;
+  }
+}
+
+new MutationObserver(showProductionPlan)
+  .observe(s, {childList:true, subtree:true});
+</script>
