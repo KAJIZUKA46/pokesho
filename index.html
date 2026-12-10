@@ -359,3 +359,85 @@ new MutationObserver(function () {
   }
 }).observe(s, {childList:true, subtree:true});
 </script>
+<script>
+showOwnerOrders = async function () {
+  if (!ownerToken || location.hash !== '#admin') return;
+
+  const token = ownerToken;
+  s.innerHTML = '<h2>注文管理</h2><p>読み込み中...</p>';
+
+  try {
+    const r = await fetch(
+      supabaseUrl +
+      '/rest/v1/orders?select=order_number,items,total_amount,pickup_date,pickup_time,order_status,payment_status&shop_id=eq.dainan&order=pickup_date.asc,pickup_time.asc',
+      {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: 'Bearer ' + token
+        }
+      }
+    );
+
+    if (!r.ok) throw new Error();
+
+    const data = await r.json();
+
+    if (ownerToken !== token ||
+        location.hash !== '#admin') return;
+
+    const payments = {
+      unpaid: '未決済',
+      paid: '決済済み',
+      refunded: '返金済み'
+    };
+
+    const statuses = {
+      received: '準備待ち',
+      ready: '準備完了',
+      completed: '引き渡し完了',
+      cancelled: 'キャンセル'
+    };
+
+    s.innerHTML = `
+      <h2>店主専用・注文管理</h2>
+      <p>登録注文：${data.length}件</p>
+
+      ${data.map(o => `
+        <article>
+          <div>
+            <b>受付番号：DEMO-${String(o.order_number).padStart(4,'0')}</b>
+            <p><b>受取：${esc(o.pickup_date.replace(/-/g,'/'))}
+            ${esc(o.pickup_time.slice(0,5))}</b></p>
+
+            ${(Array.isArray(o.items) ? o.items : []).map(i => `
+              <p>${esc(i.name || '商品')}
+              × ${esc(i.quantity ?? '不明')}</p>
+            `).join('')}
+
+            <p><b>合計：${yen(o.total_amount)}</b></p>
+            <p>決済：${esc(payments[o.payment_status] || o.payment_status)}</p>
+            <p>状況：${esc(statuses[o.order_status] || o.order_status)}</p>
+          </div>
+        </article>
+      `).join('')}
+
+      <button class="full"
+        onclick="showOwnerOrders()">最新の注文を表示</button>
+
+      <button class="full secondary"
+        onclick="ownerToken=null;admin()">ログアウト</button>
+    `;
+  } catch (e) {
+    if (ownerToken !== token ||
+        location.hash !== '#admin') return;
+
+    s.innerHTML = `
+      <h2>注文の取得に失敗しました</h2>
+      <button class="full"
+        onclick="showOwnerOrders()">再試行</button>
+      <button class="full secondary"
+        onclick="ownerToken=null;admin()">ログアウト</button>
+    `;
+  }
+};
+</script>
