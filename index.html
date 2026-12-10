@@ -113,9 +113,15 @@ receipt = async function () {
       }
     );
 
-    if (!r.ok) {
-      throw new Error(await r.text());
-    }
+if (!r.ok) {
+  const error = await r.json();
+  if (error.message === 'Daily capacity exceeded') {
+    alert('ご希望日の受付上限に達しました。別の受取日をお選びください。');
+    details();
+    return;
+  }
+  throw new Error(error.message);
+}
 
     const number = await r.json();
     const id = 'DEMO-' +
