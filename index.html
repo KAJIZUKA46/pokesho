@@ -441,3 +441,81 @@ showOwnerOrders = async function () {
   }
 };
 </script>
+<script>
+async function advanceOwnerOrder(number, status, button) {
+  if (!ownerToken) return;
+  const token = ownerToken;
+  const label = status === 'received'
+    ? '準備完了' : '引渡し完了';
+
+  if (!confirm(label + 'に変更しますか？')) return;
+
+  button.disabled = true;
+
+  try {
+    const r = await fetch(
+      supabaseUrl + '/rest/v1/rpc/advance_order_status',
+      {
+        method: 'POST',
+        headers: {
+          apikey: supabaseKey,
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          p_order_number: number,
+          p_expected_status: status
+        })
+      }
+    );
+
+    if (!r.ok) throw new Error(await r.text());
+
+    if (ownerToken === token &&
+        location.hash === '#admin') {
+      await showOwnerOrders();
+    }
+  } catch (e) {
+    alert('変更結果を確認できませんでした。最新の注文を表示してください。');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+new MutationObserver(function () {
+  if (location.hash !== '#admin' || !ownerToken) return;
+
+  s.querySelectorAll('article').forEach(function (card) {
+    if (card.querySelector('.advance-order')) return;
+
+    const match = card.textContent.match(/DEMO-(\d+)/);
+    if (!match) return;
+
+    const statusLine = Array.from(
+      card.querySelectorAll('p')
+    ).find(p => p.textContent.startsWith('状況：'));
+
+    if (!statusLine) return;
+
+    const status =
+      statusLine.textContent.includes('準備待ち')
+        ? 'received'
+        : statusLine.textContent.includes('準備完了')
+          ? 'ready' : null;
+
+    if (!status) return;
+
+    const button = document.createElement('button');
+    button.className = 'full advance-order';
+    button.textContent = status === 'received'
+      ? '準備完了にする'
+      : '引渡し完了にする';
+
+    button.onclick = function () {
+      advanceOwnerOrder(Number(match[1]), status, button);
+    };
+
+    statusLine.after(button);
+  });
+}).observe(s, {childList:true, subtree:true});
+</script>
