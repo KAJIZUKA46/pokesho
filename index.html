@@ -798,3 +798,82 @@ new MutationObserver(showFutureProductionPlan)
   showCapacitySettings();
 })();
 </script>
+<script>
+(() => {
+  const originalDetails = details;
+
+  details = async function () {
+    originalDetails();
+
+    const dateSelect = s.querySelector('select[name="date"]');
+    const form = s.querySelector('form');
+    if (!dateSelect || !form) return;
+
+    const button = form.querySelector('button');
+    button.disabled = true;
+    dateSelect.disabled = true;
+
+    const notice = document.createElement('p');
+    notice.className = 'notice';
+    notice.textContent = '受付可能日を確認しています。';
+    form.before(notice);
+
+    try {
+      const r = await fetch(
+        supabaseUrl + '/rest/v1/rpc/get_pickup_settings',
+        {
+          method: 'POST',
+          headers: {
+            apikey: supabaseKey,
+            'Content-Type': 'application/json'
+          },
+          body: '{}'
+        }
+      );
+
+      if (!r.ok) throw new Error();
+
+      const data = await r.json();
+      const earliest = data.earliest_date;
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(earliest)) {
+        throw new Error();
+      }
+
+      const previous = dateSelect.value;
+      dateSelect.innerHTML = '';
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(earliest + 'T12:00:00+09:00');
+        d.setUTCDate(d.getUTCDate() + i);
+
+        const label = d.toLocaleDateString('ja-JP', {
+          timeZone: 'Asia/Tokyo',
+          year: 'numeric',
+          month: 'numeric',
+          day: 'numeric',
+          weekday: 'short'
+        });
+
+        dateSelect.add(new Option(label, label));
+      }
+
+      if ([...dateSelect.options].some(o => o.value === previous)) {
+        dateSelect.value = previous;
+      }
+
+      notice.textContent =
+        '翌日受取のご注文は前日' +
+        data.cutoff_time.slice(0, 5) +
+        'までです。';
+
+      dateSelect.disabled = false;
+      button.disabled = false;
+
+    } catch (e) {
+      notice.textContent =
+        '受付可能日を確認できません。画面を再読み込みしてください。';
+    }
+  };
+})();
+</script>
