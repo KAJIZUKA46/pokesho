@@ -120,7 +120,12 @@ if (!r.ok) {
     details();
     return;
   }
-  throw new Error(error.message);
+if (error.message === 'Order cutoff exceeded') {
+  alert('ご希望日の受付は終了しました。別の受取日をお選びください。');
+  details();
+  return;
+}
+throw new Error(error.message);
 }
 
     const number = await r.json();
