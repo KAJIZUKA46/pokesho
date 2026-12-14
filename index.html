@@ -877,3 +877,115 @@ new MutationObserver(showFutureProductionPlan)
   };
 })();
 </script>
+<script>
+(function () {
+  function showCutoffSettings() {
+    if (location.hash !== '#admin' || !ownerToken) return;
+
+    const capacity = document.getElementById('capacitySettings');
+    if (!capacity) return;
+    if (document.getElementById('cutoffSettings')) return;
+
+    const token = ownerToken;
+    const url = supabaseUrl +
+      '/rest/v1/shop_capacity_settings?shop_id=eq.dainan&select=cutoff_time';
+
+    const headers = {
+      apikey: supabaseKey,
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    };
+
+    const panel = document.createElement('section');
+    panel.id = 'cutoffSettings';
+    panel.style.cssText =
+      'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
+
+    panel.innerHTML = `
+      <h2>注文締切時間</h2>
+      <p>翌日受取の注文を前日の何時まで受け付けるか設定してください。</p>
+      <input id="cutoffTime" type="time" disabled>
+      <button class="full" id="saveCutoffTime" disabled>
+        締切時間を保存する
+      </button>
+      <p id="cutoffMessage">読み込み中...</p>
+    `;
+
+    capacity.after(panel);
+
+    const input = panel.querySelector('#cutoffTime');
+    const button = panel.querySelector('#saveCutoffTime');
+    const message = panel.querySelector('#cutoffMessage');
+
+    async function loadCutoff() {
+      try {
+        const r = await fetch(url, { headers });
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+        if (data.length !== 1) throw new Error();
+
+        input.value = data[0].cutoff_time.slice(0, 5);
+        input.disabled = false;
+        button.disabled = false;
+        message.textContent = '現在の注文締切時間です。';
+      } catch (e) {
+        message.textContent = '設定を読み込めませんでした。';
+      }
+    }
+
+    button.onclick = async function () {
+      if (ownerToken !== token) return;
+
+      const value = input.value;
+
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+        message.textContent = '締切時間を入力してください。';
+        return;
+      }
+
+      button.disabled = true;
+      input.disabled = true;
+
+      try {
+        const r = await fetch(url, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify({
+            cutoff_time: value + ':00'
+          })
+        });
+
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+
+        if (data.length !== 1 ||
+            data[0].cutoff_time.slice(0, 5) !== value) {
+          throw new Error();
+        }
+
+        message.textContent =
+          '注文締切時間を ' + value + ' に変更しました。';
+
+      } catch (e) {
+        message.textContent =
+          '保存結果を確認できませんでした。画面を再読み込みしてください。';
+      } finally {
+        button.disabled = false;
+        input.disabled = false;
+      }
+    };
+
+    loadCutoff();
+  }
+
+  new MutationObserver(showCutoffSettings)
+    .observe(s, {childList:true, subtree:true});
+
+  showCutoffSettings();
+})();
+</script>
