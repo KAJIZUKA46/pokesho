@@ -995,3 +995,132 @@ new MutationObserver(showFutureProductionPlan)
   showCutoffSettings();
 })();
 </script>
+ <script>
+(function () {
+  function showWeeklyClosedSettings() {
+    if (location.hash !== '#admin' || !ownerToken) return;
+
+    const cutoff = document.getElementById('cutoffSettings');
+    if (!cutoff) return;
+    if (document.getElementById('weeklyClosedSettings')) return;
+
+    const token = ownerToken;
+    const url = supabaseUrl +
+      '/rest/v1/shop_capacity_settings?shop_id=eq.dainan&select=weekly_closed_days';
+
+    const headers = {
+      apikey: supabaseKey,
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    };
+
+    const panel = document.createElement('section');
+    panel.id = 'weeklyClosedSettings';
+    panel.style.cssText =
+      'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
+
+    const days = ['日','月','火','水','木','金','土'];
+
+    panel.innerHTML = `
+      <h2>定休日設定</h2>
+      <p>お休みする曜日を選択してください。</p>
+      <p><small>選択しない場合は定休日なしです。</small></p>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;">
+        ${[1,2,3,4,5,6,0].map(i => `
+          <label style="display:flex;align-items:center;gap:5px;">
+            <input type="checkbox" value="${i}"
+              style="width:auto;" disabled>
+            ${days[i]}曜
+          </label>
+        `).join('')}
+      </div>
+      <button class="full" disabled>定休日を保存する</button>
+      <p class="weeklyMessage">設定を読み込み中です。</p>
+    `;
+
+    cutoff.after(panel);
+
+    const boxes = [...panel.querySelectorAll('input')];
+    const button = panel.querySelector('button');
+    const message = panel.querySelector('.weeklyMessage');
+
+    async function loadWeekly() {
+      try {
+        const r = await fetch(url, {headers});
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+        if (data.length !== 1 ||
+            !Array.isArray(data[0].weekly_closed_days)) {
+          throw new Error();
+        }
+
+        boxes.forEach(b => {
+          b.checked = data[0].weekly_closed_days.includes(Number(b.value));
+          b.disabled = false;
+        });
+
+        button.disabled = false;
+        message.textContent = '現在の定休日です。';
+
+      } catch (e) {
+        message.textContent = '設定を読み込めませんでした。';
+      }
+    }
+
+    button.onclick = async function () {
+      if (ownerToken !== token) return;
+
+      const values = boxes.filter(b => b.checked)
+        .map(b => Number(b.value))
+        .sort((a,b) => a-b);
+
+      button.disabled = true;
+      boxes.forEach(b => b.disabled = true);
+
+      try {
+        const r = await fetch(url, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify({
+            weekly_closed_days: values
+          })
+        });
+
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+
+        if (data.length !== 1 ||
+            !Array.isArray(data[0].weekly_closed_days) ||
+            JSON.stringify([...data[0].weekly_closed_days].sort((a,b) => a-b)) !==
+            JSON.stringify(values)) {
+          throw new Error();
+        }
+
+        message.textContent = values.length
+          ? '定休日を保存しました。'
+          : '定休日なしで保存しました。';
+
+      } catch (e) {
+        message.textContent =
+          '保存結果を確認できませんでした。画面を再読み込みしてください。';
+        return;
+      }
+
+      button.disabled = false;
+      boxes.forEach(b => b.disabled = false);
+    };
+
+    loadWeekly();
+  }
+
+  new MutationObserver(showWeeklyClosedSettings)
+    .observe(s, {childList:true, subtree:true});
+
+  showWeeklyClosedSettings();
+})();
+</script>
