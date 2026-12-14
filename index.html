@@ -1128,3 +1128,179 @@ if (!data.weekly_closed_days.includes(d.getUTCDay()) && !data.temporary_closed_d
   showWeeklyClosedSettings();
 })();
 </script>
+<script>
+(() => {
+  function showTemporaryClosedSettings() {
+    if (location.hash !== '#admin' || !ownerToken) return;
+
+    const weekly = document.getElementById('weeklyClosedSettings');
+    if (!weekly) return;
+    if (document.getElementById('temporaryClosedSettings')) return;
+
+    const url = supabaseUrl +
+      '/rest/v1/shop_capacity_settings?shop_id=eq.dainan&select=temporary_closed_dates';
+
+    const headers = {
+      apikey: supabaseKey,
+      Authorization: 'Bearer ' + ownerToken,
+      'Content-Type': 'application/json'
+    };
+
+    const panel = document.createElement('section');
+    panel.id = 'temporaryClosedSettings';
+    panel.style.cssText =
+      'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
+
+    panel.innerHTML = `
+      <h2>臨時休業日の設定</h2>
+      <p>臨時にお休みする日を登録してください。</p>
+      <input type="date" id="temporaryClosedDate">
+      <button class="full" id="addTemporaryClosedDate">
+        休業日を追加する
+      </button>
+      <div id="temporaryClosedList"></div>
+      <p id="temporaryClosedMessage"></p>
+    `;
+
+    weekly.after(panel);
+
+    const input = panel.querySelector('input');
+    const button = panel.querySelector('button');
+    const list = panel.querySelector('#temporaryClosedList');
+    const message = panel.querySelector('#temporaryClosedMessage');
+
+    let values = [];
+    let busy = true;
+
+    function setBusy(value) {
+      busy = value;
+      input.disabled = value;
+      button.disabled = value;
+      list.querySelectorAll('button').forEach(b => {
+        b.disabled = value;
+      });
+    }
+
+    function render() {
+      list.replaceChildren();
+
+      if (!values.length) {
+        list.textContent = '臨時休業日はありません。';
+      }
+
+      values.forEach(date => {
+        const row = document.createElement('p');
+        row.style.cssText =
+          'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+
+        const label = document.createElement('span');
+        label.textContent = date;
+
+        const remove = document.createElement('button');
+        remove.textContent = '削除';
+        remove.className = 'secondary';
+        remove.disabled = busy;
+
+        remove.onclick = () => {
+          if (busy) return;
+          if (confirm(date + 'の臨時休業を解除しますか？')) {
+            save(values.filter(v => v !== date));
+          }
+        };
+
+        row.append(label, remove);
+        list.append(row);
+      });
+    }
+
+    async function load() {
+      setBusy(true);
+
+      try {
+        const r = await fetch(url, {headers});
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+
+        if (data.length !== 1 ||
+            !Array.isArray(data[0].temporary_closed_dates)) {
+          throw new Error();
+        }
+
+        values = data[0].temporary_closed_dates.slice().sort();
+        render();
+        setBusy(false);
+
+      } catch (e) {
+        message.textContent =
+          '休業日を取得できません。画面を再読み込みしてください。';
+      }
+    }
+
+    async function save(next) {
+      if (busy) return;
+      setBusy(true);
+      message.textContent = '保存中です。';
+
+      try {
+        const r = await fetch(url, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify({
+            temporary_closed_dates: next
+          })
+        });
+
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+
+        if (data.length !== 1 ||
+            !Array.isArray(data[0].temporary_closed_dates) ||
+            JSON.stringify(data[0].temporary_closed_dates.slice().sort()) !==
+            JSON.stringify(next.slice().sort())) {
+          throw new Error();
+        }
+
+        values = data[0].temporary_closed_dates.slice().sort();
+        input.value = '';
+        render();
+        message.textContent = '臨時休業日を保存しました。';
+        setBusy(false);
+
+      } catch (e) {
+        message.textContent =
+          '保存結果を確認できません。画面を再読み込みしてください。';
+      }
+    }
+
+    button.onclick = () => {
+      if (busy) return;
+
+      const date = input.value;
+
+      if (!date) {
+        alert('休業日を選択してください。');
+        return;
+      }
+
+      if (values.includes(date)) {
+        alert('すでに登録されている休業日です。');
+        return;
+      }
+
+      save([...values, date].sort());
+    };
+
+    load();
+  }
+
+  new MutationObserver(showTemporaryClosedSettings)
+    .observe(s, {childList:true, subtree:true});
+
+  showTemporaryClosedSettings();
+})();
+</script>
