@@ -855,7 +855,11 @@ new MutationObserver(showFutureProductionPlan)
           weekday: 'short'
         });
 
-        if (!Array.isArray(data.weekly_closed_days)) throw new Error(); if (!data.weekly_closed_days.includes(d.getUTCDay())) dateSelect.add(new Option(label, label));
+        if (!Array.isArray(data.weekly_closed_days) || !Array.isArray(data.temporary_closed_dates)) throw new Error();
+const dateKey = d.toISOString().slice(0, 10);
+if (!data.weekly_closed_days.includes(d.getUTCDay()) && !data.temporary_closed_dates.includes(dateKey)) {
+  dateSelect.add(new Option(label, label));
+}
       }
 
       if (dateSelect.options.length === 0) {
