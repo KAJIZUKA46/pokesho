@@ -419,6 +419,8 @@ showOwnerOrders = async function () {
         <article>
           <div>
             <b>受付番号：DEMO-${String(o.order_number).padStart(4,'0')}</b>
+            <p>お名前：${esc(o.customer_name || '')}</p>
+            <p>電話番号：${esc(o.phone || '')}</p>
             <p><b>受取：${esc(o.pickup_date.replace(/-/g,'/'))}
             ${esc(o.pickup_time.slice(0,5))}</b></p>
 
