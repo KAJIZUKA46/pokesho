@@ -275,7 +275,7 @@ async function showOwnerOrders() {
   try {
     const r = await fetch(
       supabaseUrl +
-      '/rest/v1/orders?select=order_number,customer_name,phone,items,total_amount,pickup_date,pickup_time,order_status,payment_status&shop_id=eq.dainan&order=pickup_date.asc,pickup_time.asc',
+      '/rest/v1/orders?select=order_number,customer_name,phone,privacy_hold,items,total_amount,pickup_date,pickup_time,order_status,payment_status&shop_id=eq.dainan&order=pickup_date.asc,pickup_time.asc',
       {
         headers: {
           apikey: supabaseKey,
@@ -344,7 +344,7 @@ showOwnerOrders = async function () {
   try {
     const r = await fetch(
       supabaseUrl +
-      '/rest/v1/orders?select=order_number,customer_name,phone,items,total_amount,pickup_date,pickup_time,order_status,payment_status&shop_id=eq.dainan&order=pickup_date.asc,pickup_time.asc',
+      '/rest/v1/orders?select=order_number,customer_name,phone,privacy_hold,items,total_amount,pickup_date,pickup_time,order_status,payment_status&shop_id=eq.dainan&order=pickup_date.asc,pickup_time.asc',
       {
         headers: {
           apikey: supabaseKey,
@@ -383,6 +383,13 @@ showOwnerOrders = async function () {
             <b>受付番号：DEMO-${String(o.order_number).padStart(4,'0')}</b>
             <p>お名前：${esc(o.customer_name || '')}</p>
             <p>電話番号：${esc(o.phone || '')}</p>
+            ${(o.customer_name || o.phone) && typeof o.privacy_hold === 'boolean' ? `
+  <p>個人情報の削除：${o.privacy_hold ? '保留中' : '通常'}</p>
+  <button class="full secondary"
+    onclick="changePrivacyHold(${Number(o.order_number)}, ${!o.privacy_hold}, this)">
+    ${o.privacy_hold ? '削除保留を解除する' : '個人情報の削除を保留する'}
+  </button>
+` : ''}
             <p><b>受取：${esc(o.pickup_date.replace(/-/g,'/'))}
             ${esc(o.pickup_time.slice(0,5))}</b></p>
 
@@ -1419,4 +1426,46 @@ if ([...timeSelect.options].some(o => o.value === previousTime)) {
 
   showPickupTimeSettings();
 })();
+</script>
+<script>
+async function changePrivacyHold(number, hold, button) {
+  if (!ownerToken || location.hash !== '#admin') return;
+
+  if (!confirm(hold
+    ? '個人情報の削除を保留しますか？'
+    : '個人情報の削除保留を解除しますか？')) return;
+
+  const token = ownerToken;
+  button.disabled = true;
+
+  try {
+    const r = await fetch(
+      supabaseUrl + '/rest/v1/rpc/set_privacy_hold',
+      {
+        method: 'POST',
+        headers: {
+          apikey: supabaseKey,
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          p_order_number: number,
+          p_hold: hold
+        })
+      }
+    );
+
+    if (!r.ok) throw new Error();
+
+    if (await r.json() !== hold) throw new Error();
+
+    if (ownerToken === token &&
+        location.hash === '#admin') {
+      showOwnerOrders();
+    }
+  } catch (e) {
+    alert('設定結果を確認できませんでした。最新の注文を表示してください。');
+    button.disabled = false;
+  }
+}
 </script>
