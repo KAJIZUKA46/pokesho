@@ -871,7 +871,27 @@ if (!data.weekly_closed_days.includes(d.getUTCDay()) && !data.temporary_closed_d
      if ([...dateSelect.options].some(o => o.value === previous)) {
         dateSelect.value = previous;
       }
+const timeSelect = s.querySelector('select[name="time"]');
+const start = Number(data.pickup_start_time.slice(0, 2));
+const end = Number(data.pickup_end_time.slice(0, 2));
 
+if (!timeSelect || !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 || end > 23 || start > end) {
+  throw new Error();
+}
+
+const previousTime = timeSelect.value;
+timeSelect.innerHTML = '';
+
+for (let h = start; h <= end; h++) {
+  const t = String(h).padStart(2, '0') + ':00';
+  timeSelect.add(new Option(t, t));
+}
+
+if ([...timeSelect.options].some(o => o.value === previousTime)) {
+  timeSelect.value = previousTime;
+}
       notice.textContent =
         '翌日受取のご注文は前日' +
         data.cutoff_time.slice(0, 5) +
