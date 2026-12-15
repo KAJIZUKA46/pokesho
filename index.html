@@ -1324,3 +1324,133 @@ if ([...timeSelect.options].some(o => o.value === previousTime)) {
   showTemporaryClosedSettings();
 })();
 </script>
+<script>
+(function () {
+  function showPickupTimeSettings() {
+    if (location.hash !== '#admin' || !ownerToken) return;
+
+    const anchor = document.getElementById('weeklyClosedSettings');
+    if (!anchor) return;
+    if (document.getElementById('pickupTimeSettings')) return;
+
+    const token = ownerToken;
+    const url = supabaseUrl +
+      '/rest/v1/shop_capacity_settings?shop_id=eq.dainan&select=pickup_start_time,pickup_end_time';
+
+    const headers = {
+      apikey: supabaseKey,
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    };
+
+    const panel = document.createElement('section');
+    panel.id = 'pickupTimeSettings';
+    panel.style.cssText =
+      'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
+
+    const options = Array.from({length:24}, (_,i) => {
+      const t = String(i).padStart(2,'0') + ':00';
+      return '<option value="' + t + '">' + t + '</option>';
+    }).join('');
+
+    panel.innerHTML = `
+      <h2>受取時間の設定</h2>
+      <p>商品をお渡しできる時間帯を設定してください。</p>
+      <label>受取開始時間</label>
+      <select class="pickupStart" disabled>${options}</select>
+      <label>受取終了時間</label>
+      <select class="pickupEnd" disabled>${options}</select>
+      <button class="full" disabled>受取時間を保存する</button>
+      <p class="pickupMessage">設定を読み込み中です。</p>
+    `;
+
+    anchor.before(panel);
+
+    const start = panel.querySelector('.pickupStart');
+    const end = panel.querySelector('.pickupEnd');
+    const button = panel.querySelector('button');
+    const message = panel.querySelector('.pickupMessage');
+
+    function enable(value) {
+      start.disabled = !value;
+      end.disabled = !value;
+      button.disabled = !value;
+    }
+
+    async function load() {
+      try {
+        const r = await fetch(url, {headers});
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+        if (data.length !== 1) throw new Error();
+
+        start.value = data[0].pickup_start_time.slice(0,5);
+        end.value = data[0].pickup_end_time.slice(0,5);
+
+        if (!start.value || !end.value) throw new Error();
+
+        enable(true);
+        message.textContent = '現在の受取時間です。';
+      } catch(e) {
+        message.textContent = '設定を読み込めませんでした。';
+      }
+    }
+
+    button.onclick = async function () {
+      if (ownerToken !== token) return;
+
+      const a = start.value;
+      const b = end.value;
+
+      if (!a || !b || a > b) {
+        message.textContent = '開始時間と終了時間を確認してください。';
+        return;
+      }
+
+      if (!confirm('受取時間を変更します。すでに受け付けた注文の受取時間も確認してください。')) return;
+
+      enable(false);
+
+      try {
+        const r = await fetch(url, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            Prefer: 'return=representation'
+          },
+          body: JSON.stringify({
+            pickup_start_time: a + ':00',
+            pickup_end_time: b + ':00'
+          })
+        });
+
+        if (!r.ok) throw new Error();
+
+        const data = await r.json();
+
+        if (data.length !== 1 ||
+            data[0].pickup_start_time.slice(0,5) !== a ||
+            data[0].pickup_end_time.slice(0,5) !== b) {
+          throw new Error();
+        }
+
+        message.textContent =
+          '受取時間を ' + a + '〜' + b + ' に変更しました。';
+
+        enable(true);
+      } catch(e) {
+        message.textContent =
+          '保存結果を確認できませんでした。画面を再読み込みしてください。';
+      }
+    };
+
+    load();
+  }
+
+  new MutationObserver(showPickupTimeSettings)
+    .observe(s, {childList:true, subtree:true});
+
+  showPickupTimeSettings();
+})();
+</script>
