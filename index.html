@@ -97,7 +97,7 @@ receipt = async function () {
 
   try {
     const r = await fetch(
-      supabaseUrl + '/rest/v1/rpc/create_demo_order',
+      supabaseUrl + '/rest/v1/rpc/create_customer_order',
       {
         method: 'POST',
         headers: {
@@ -108,7 +108,9 @@ receipt = async function () {
           p_qty1: qty[0],
           p_qty2: qty[1],
           p_pickup_date: date,
-          p_pickup_time: order.time
+          p_pickup_time: order.time,
+　　　　　　 p_customer_name: order.name,
+          p_phone: order.phone
         })
       }
     );
