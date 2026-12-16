@@ -1635,3 +1635,8 @@ async function loadShopProducts() {
   return await r.json();
 }
 </script>
+<script>
+loadShopProducts()
+  .then(data => console.table(data))
+  .catch(error => console.error(error));
+</script>
