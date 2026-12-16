@@ -400,6 +400,12 @@ showOwnerOrders = async function () {
 
             <p><b>合計：${yen(o.total_amount)}</b></p>
             <p>決済：${esc(payments[o.payment_status] || o.payment_status)}</p>
+            ${o.payment_status === 'unpaid' && o.order_status === 'received' ? `
+<button class="full"
+onclick="confirmOwnerPayment(${Number(o.order_number)}, this)">
+決済を確認する
+</button>
+` : ''}
             <p>状況：${esc(statuses[o.order_status] || o.order_status)}</p>
           </div>
         </article>
@@ -426,7 +432,49 @@ showOwnerOrders = async function () {
 };
 </script>
 <script>
-async function advanceOwnerOrder(number, status, button) {
+async function confirmOwnerPayment(number, button) {
+  if (!ownerToken) return;
+  const token = ownerToken;
+
+  if (!confirm('PayPayの入金を確認しましたか？')) return;
+
+  button.disabled = true;
+
+  try {
+    const r = await fetch(
+      supabaseUrl + '/rest/v1/rpc/confirm_order_payment',
+      {
+        method: 'POST',
+        headers: {
+          apikey: supabaseKey,
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          p_order_number: number
+        })
+      }
+    );
+
+    if (!r.ok) throw new Error('更新失敗');
+
+    const result = await r.json();
+    if (result !== 'paid') throw new Error('決済未確認');
+
+    if (ownerToken !== token ||
+        location.hash !== '#admin') return;
+
+    await showOwnerOrders();
+
+  } catch (e) {
+    if (ownerToken === token &&
+        location.hash === '#admin') {
+      alert('決済状況を確認できませんでした。最新の注文を再表示してください。');
+      button.disabled = false;
+    }
+  }
+}
+  async function advanceOwnerOrder(number, status, button) {
   if (!ownerToken) return;
   const token = ownerToken;
   const label = status === 'received'
@@ -1560,4 +1608,3 @@ async function changePrivacyHold(number, hold, button) {
   organizeOrderHistory();
 })();
 </script>
-
