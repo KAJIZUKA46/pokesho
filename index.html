@@ -540,6 +540,12 @@ new MutationObserver(function () {
           ? 'ready' : null;
 
     if (!status) return;
+    const paymentLine = Array.from(
+  card.querySelectorAll('p')
+).find(p => p.textContent.startsWith('決済：'));
+
+if (!paymentLine ||
+    paymentLine.textContent.trim() !== '決済：決済済み') return;
 
     const button = document.createElement('button');
     button.className = 'full advance-order';
