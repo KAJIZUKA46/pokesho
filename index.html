@@ -1469,3 +1469,44 @@ async function changePrivacyHold(number, hold, button) {
   }
 }
 </script>
+<script>
+(function () {
+  function organizeOwnerSettings() {
+    if (location.hash !== '#admin' || !ownerToken) return;
+
+    const ids = [
+      'capacitySettings',
+      'cutoffSettings',
+      'weeklyClosedSettings',
+      'temporaryClosedSettings'
+    ];
+
+    const panels = ids.map(id => document.getElementById(id));
+
+    if (panels.some(panel => !panel)) return;
+    if (document.getElementById('ownerSettingsGroup')) return;
+
+    const group = document.createElement('details');
+    group.id = 'ownerSettingsGroup';
+    group.style.margin = '16px 0';
+
+    const heading = document.createElement('summary');
+    heading.textContent = '営業・受付設定';
+    heading.style.padding = '16px';
+    heading.style.background = '#f2e5d4';
+    heading.style.borderRadius = '10px';
+    heading.style.fontWeight = 'bold';
+    heading.style.cursor = 'pointer';
+
+    group.appendChild(heading);
+    panels[0].before(group);
+
+    panels.forEach(panel => group.appendChild(panel));
+  }
+
+  new MutationObserver(organizeOwnerSettings)
+    .observe(s, {childList: true, subtree: true});
+
+  organizeOwnerSettings();
+})();
+</script>
