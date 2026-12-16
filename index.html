@@ -1511,3 +1511,49 @@ async function changePrivacyHold(number, hold, button) {
   organizeOwnerSettings();
 })();
 </script>
+<script>
+(function () {
+  function organizeOrderHistory() {
+    if (location.hash !== '#admin' || !ownerToken) return;
+
+    if (document.getElementById('orderHistoryGroup')) return;
+
+    const cards = Array.from(s.querySelectorAll('article'))
+      .filter(card => /受付番号：\s*DEMO-\d+/.test(card.textContent));
+
+    if (!cards.length) return;
+
+    const past = cards.filter(card => {
+      const status = Array.from(card.querySelectorAll('p'))
+        .find(p => p.textContent.startsWith('状況：'));
+
+      return status && (
+        status.textContent.includes('引き渡し完了') ||
+        status.textContent.includes('キャンセル')
+      );
+    });
+
+    if (!past.length) return;
+
+    const group = document.createElement('details');
+    group.id = 'orderHistoryGroup';
+    group.style.margin = '16px 0';
+
+    const heading = document.createElement('summary');
+    heading.textContent = '過去の注文履歴（' + past.length + '件）';
+    heading.style.cssText =
+      'padding:16px;background:#f2e5d4;border-radius:10px;font-weight:bold;cursor:pointer;';
+
+    group.appendChild(heading);
+    cards[cards.length - 1].after(group);
+
+    past.forEach(card => group.appendChild(card));
+  }
+
+  new MutationObserver(organizeOrderHistory)
+    .observe(s, {childList:true, subtree:true});
+
+  organizeOrderHistory();
+})();
+</script>
+
