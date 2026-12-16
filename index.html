@@ -457,7 +457,11 @@ async function advanceOwnerOrder(number, status, button) {
 
     if (ownerToken === token &&
         location.hash === '#admin') {
+      const scrollY = window.scrollY;
       await showOwnerOrders();
+      requestAnimationFrame(() => {
+        window.scrollTo(0, scrollY);
+      });
     }
   } catch (e) {
     alert('変更結果を確認できませんでした。最新の注文を表示してください。');
