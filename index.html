@@ -1705,3 +1705,125 @@ change = function(i, n) {
   originalShop();
 };
 </script>
+<script>
+const showOrdersBeforeProductSettings = showOwnerOrders;
+
+showOwnerOrders = async function () {
+  await showOrdersBeforeProductSettings();
+  const token = ownerToken;
+  const heading = s.querySelector('h2');
+  if (!token || location.hash !== '#admin' ||
+      heading?.textContent !== '店主専用・注文管理' ||
+      s.querySelector('#ownerProductSettings')) return;
+
+  const panel = document.createElement('details');
+  panel.id = 'ownerProductSettings';
+  panel.style.margin = '16px 0';
+  panel.innerHTML = `
+    <summary style="padding:16px;background:#f2e5d4;border-radius:10px;font-weight:bold;cursor:pointer">商品設定</summary>
+    <button type="button" class="full secondary">商品情報を再取得</button>
+    <p role="status"></p>
+    <div></div>`;
+  heading.after(panel);
+
+  const reload = panel.querySelector('button');
+  const message = panel.querySelector('p');
+  const forms = panel.querySelector('div');
+  const isCurrent = () => s.contains(panel) && ownerToken === token &&
+    location.hash === '#admin';
+  let loaded = false;
+
+  function productForm(product, number) {
+    const form = document.createElement('form');
+    form.style.marginBottom = '16px';
+    form.innerHTML = `
+      <fieldset style="border:1px solid #e8d9c8;border-radius:12px">
+        <legend>商品 ${number}</legend>
+        <label>商品名<input name="productName" required maxlength="100"></label>
+        <label>税込価格（円）<input name="price" type="number" required min="1" max="1000000" step="1"></label>
+        <button type="submit" class="full">この商品を保存</button>
+        <p role="status"></p>
+      </fieldset>`;
+
+    const name = form.elements.productName;
+    const price = form.elements.price;
+    const fields = form.querySelector('fieldset');
+    const status = form.querySelector('p');
+    name.value = product.name;
+    price.value = product.price;
+    name.addEventListener('input', () => name.setCustomValidity(''));
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!isCurrent() || fields.disabled || reload.disabled) return;
+      const productName = name.value.trim();
+      if (!productName) {
+        name.setCustomValidity('商品名を入力してください。');
+        name.reportValidity();
+        return;
+      }
+
+      fields.disabled = true;
+      reload.disabled = true;
+      status.textContent = '保存中…';
+      try {
+        const response = await fetch(
+          supabaseUrl + '/rest/v1/rpc/update_shop_product',
+          {
+            method: 'POST',
+            headers: {
+              apikey: supabaseKey,
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              p_product_no: number,
+              p_name: productName,
+              p_price: price.valueAsNumber
+            })
+          }
+        );
+        if (!response.ok || await response.json() !== true) throw new Error();
+        if (!isCurrent()) return;
+        name.value = productName;
+        status.textContent = '保存しました。';
+        fields.disabled = false;
+      } catch {
+        if (isCurrent()) {
+          status.textContent = '保存結果を確認できませんでした。「商品情報を再取得」で確認してください。';
+        }
+      } finally {
+        if (isCurrent()) reload.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  async function load() {
+    if (!isCurrent() || reload.disabled) return;
+    reload.disabled = true;
+    forms.replaceChildren();
+    message.textContent = '商品情報を読み込み中…';
+    try {
+      const data = await loadShopProducts();
+      const rows = [1, 2].map(no => data.find(product => product.product_no === no));
+      if (rows.some(product => !product)) throw new Error();
+      if (!isCurrent()) return;
+      forms.replaceChildren(...rows.map((product, index) => productForm(product, index + 1)));
+      message.textContent = '';
+      loaded = true;
+    } catch {
+      if (isCurrent()) {
+        message.textContent = '商品情報を取得できませんでした。「商品情報を再取得」を押してください。';
+      }
+    } finally {
+      if (isCurrent()) reload.disabled = false;
+    }
+  }
+
+  reload.addEventListener('click', load);
+  panel.addEventListener('toggle', () => {
+    if (panel.open && !loaded) load();
+  });
+};
+</script>
