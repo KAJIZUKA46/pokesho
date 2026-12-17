@@ -359,6 +359,7 @@ showOwnerOrders = async function () {
       supabaseUrl +
       '/rest/v1/orders?select=order_number,customer_name,phone,privacy_hold,items,total_amount,pickup_date,pickup_time,order_status,payment_status&shop_id=eq.dainan&order=pickup_date.asc,pickup_time.asc',
       {
+        cache: 'no-store',
         headers: {
           apikey: supabaseKey,
           Authorization: 'Bearer ' + token
@@ -1867,6 +1868,7 @@ showOwnerOrders = async function () {
           supabaseUrl + '/rest/v1/orders?select=order_number' +
           '&shop_id=eq.dainan&order=order_number.desc&limit=50',
           {
+            cache: 'no-store',
             headers: {
               apikey: supabaseKey,
               Authorization: 'Bearer ' + session.token
