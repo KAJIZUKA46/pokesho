@@ -59,7 +59,7 @@ receipt = async function () {
 
   try {
     const r = await fetch(
-      supabaseUrl + '/rest/v1/rpc/create_customer_order',
+      supabaseUrl + '/rest/v1/rpc/create_customer_order_checked',
       {
         method: 'POST',
         headers: {
@@ -72,13 +72,26 @@ receipt = async function () {
           p_pickup_date: date,
           p_pickup_time: order.time,
 　　　　　　 p_customer_name: order.name,
-          p_phone: order.phone
+          p_phone: order.phone,
+p_expected_items: products.map((p, i) => ({
+  product_no: i + 1,
+  name: p.name.replace(/&(amp|lt|gt|quot|#39);/g,
+    (_, c) => ({
+      amp: '&',
+      lt: '<',
+      gt: '>',
+      quot: '"',
+      '#39': "'"
+    })[c]),
+  quantity: qty[i],
+  unit_price: p.price
+})).filter(p => p.quantity > 0)
         })
       }
     );
 
 if (!r.ok) {
-  const error = await r.json();
+  const error = await r.json();  if (error.message === 'Product information changed') {   alert('商品情報が変更されました。最新の商品名・価格をご確認ください。');   await shop();   return; }
   if (error.message === 'Daily capacity exceeded') {
     alert('ご希望日の受付上限に達しました。別の受取日をお選びください。');
     details();
