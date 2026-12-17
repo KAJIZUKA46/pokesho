@@ -1827,3 +1827,162 @@ showOwnerOrders = async function () {
   });
 };
 </script>
+<script>
+(() => {
+  const showOrders = showOwnerOrders;
+  let active = null;
+
+  function stop() {
+    const session = active;
+    if (!session) return;
+    active = null;
+    clearTimeout(session.timer);
+    session.audio.close().catch(() => {});
+    if (session.button) session.button.textContent = '通知音をオン';
+  }
+
+  function beep(audio) {
+    const tone = audio.createOscillator();
+    const volume = audio.createGain();
+    const start = audio.currentTime;
+    tone.frequency.value = 740;
+    volume.gain.setValueAtTime(0.15, start);
+    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
+    tone.connect(volume);
+    volume.connect(audio.destination);
+    tone.start(start);
+    tone.stop(start + 0.3);
+  }
+
+  async function checkOrders(session) {
+    if (active !== session) return;
+    if (ownerToken !== session.token || location.hash !== '#admin') {
+      stop();
+      return;
+    }
+
+    try {
+      if (!document.hidden) {
+        const response = await fetch(
+          supabaseUrl + '/rest/v1/orders?select=order_number' +
+          '&shop_id=eq.dainan&order=order_number.desc&limit=50',
+          {
+            headers: {
+              apikey: supabaseKey,
+              Authorization: 'Bearer ' + session.token
+            }
+          }
+        );
+        if (active !== session || ownerToken !== session.token ||
+            location.hash !== '#admin') return;
+
+        if (response.status === 401 || response.status === 403) {
+          const status = session.status;
+          stop();
+          status.textContent = '注文を確認できません。ログインし直してください。';
+          return;
+        }
+        if (!response.ok) throw new Error();
+
+        const rows = await response.json();
+        if (active !== session || ownerToken !== session.token ||
+            location.hash !== '#admin') return;
+
+        const newest = rows.length ? Number(rows[0].order_number) : 0;
+        if (session.latest !== null && newest > session.latest) {
+          if (session.audio.state !== 'running') {
+            session.status.textContent = '音声が停止しています。通知音をオンにし直してください。';
+            stop();
+            return;
+          }
+          beep(session.audio);
+          session.unread = true;
+        }
+        session.latest = Math.max(session.latest ?? 0, newest);
+        session.status.textContent = session.unread
+          ? '新しい注文があります。注文一覧を更新してください。'
+          : '通知音オン';
+      }
+    } catch {
+      if (active === session) {
+        session.status.textContent = '注文の確認に失敗しました。自動で再確認します。';
+      }
+    } finally {
+      if (active === session) {
+        session.timer = setTimeout(() => checkOrders(session), 15000);
+      }
+    }
+  }
+
+  showOwnerOrders = async function () {
+    await showOrders();
+    const heading = s.querySelector('h2');
+    if (!ownerToken || location.hash !== '#admin' ||
+        heading?.textContent !== '店主専用・注文管理' ||
+        s.querySelector('#ownerOrderSound')) return;
+
+    if (active && active.token !== ownerToken) stop();
+    const panel = document.createElement('div');
+    panel.id = 'ownerOrderSound';
+    panel.innerHTML = `
+      <button type="button" class="full secondary">通知音をオン</button>
+      <p role="status"></p>`;
+    heading.after(panel);
+
+    const button = panel.querySelector('button');
+    const status = panel.querySelector('p');
+    if (active) {
+      active.button = button;
+      active.status = status;
+      active.unread = false;
+      button.textContent = '通知音をオフ';
+      status.textContent = '通知音オン';
+    }
+
+    button.addEventListener('click', async () => {
+      if (active) {
+        stop();
+        status.textContent = '通知音オフ';
+        return;
+      }
+
+      const token = ownerToken;
+      button.disabled = true;
+      let audio;
+      try {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        audio = new Audio();
+        await audio.resume();
+        if (ownerToken !== token || location.hash !== '#admin' ||
+            !s.contains(panel) || active) {
+          await audio.close();
+          return;
+        }
+
+        beep(audio);
+        const session = {
+          token, audio, button, status, latest: null, unread: false, timer: null
+        };
+        active = session;
+        button.textContent = '通知音をオフ';
+        status.textContent = '注文を確認中…';
+        await checkOrders(session);
+      } catch {
+        status.textContent = '通知音をオンにできませんでした。';
+        if (audio && audio.state !== 'closed') audio.close().catch(() => {});
+      } finally {
+        button.disabled = false;
+      }
+    });
+  };
+
+  const showLogin = admin;
+  admin = function () {
+    stop();
+    return showLogin();
+  };
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== '#admin') stop();
+  });
+})();
+</script>
