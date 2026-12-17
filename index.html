@@ -1684,3 +1684,11 @@ if (!location.hash ||
   if (s.querySelector('article')) shop();
 }
 </script>
+<script>
+change = function(i, n) {
+  qty[i] = Math.max(
+    0, Math.min(10, qty[i] + n)
+  );
+  originalShop();
+};
+</script>
