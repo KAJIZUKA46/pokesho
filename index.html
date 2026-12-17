@@ -1846,7 +1846,7 @@ showOwnerOrders = async function () {
     const volume = audio.createGain();
     const start = audio.currentTime;
     tone.frequency.value = 740;
-    volume.gain.setValueAtTime(0.15, start);
+    volume.gain.setValueAtTime(0.35, start);
     volume.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
     tone.connect(volume);
     volume.connect(audio.destination);
