@@ -63,7 +63,21 @@ function change(i,n){qty[i]=Math.max(0,Math.min(10,qty[i]+n));shop()}
 function noteBox(value){
  return value && value.trim() ? '<div class="shopNote"><strong>お店へのひとこと</strong><div>'+esc(value.trim())+'</div></div>' : '';
 }
-function details(){let dates=[];for(let i=1;i<=7;i++){let d=new Date();d.setDate(d.getDate()+i);dates.push(d.toLocaleDateString('ja-JP',{year:'numeric',month:'numeric',day:'numeric',weekday:'short'}))}s.innerHTML=`<h2>お受け取りについて</h2><form id="f"><label>受取日<select name="date">${dates.map(d=>`<option>${d}</option>`).join('')}</select></label><label>受取時間（仮）<select name="time">${['10:00','11:00','12:00','13:00','14:00','15:00','16:00'].map(t=>`<option>${t}</option>`).join('')}</select></label><label>苗字<input name="name" required maxlength="30" placeholder="例：山田"></label><label>電話番号<input name="phone" type="tel" required pattern="[0-9\\-]{10,13}" placeholder="例：09000000000"></label><small>試作品では架空の情報をご入力ください。</small><label for="customerNote" style="display:block;margin-top:16px">お店へのひとこと（任意）</label><textarea id="customerNote" name="note" rows="3" aria-describedby="noteHint noteCount" placeholder="ご連絡事項があればご記入ください。"></textarea><span id="noteCount"></span><small id="noteHint">※必要に応じて、お店からショートメール（SMS）でご連絡します。</small><button class="full">注文内容を確認する</button></form><button class="full secondary" onclick="shop()">商品選択に戻る</button>`;for(const [k,v] of Object.entries(order)){if(s.querySelector(`[name=${k}]`))s.querySelector(`[name=${k}]`).value=v}const note=s.querySelector('#customerNote');
+function details(){let dates=[];for(let i=1;i<=7;i++){let d=new Date();d.setDate(d.getDate()+i);dates.push(d.toLocaleDateString('ja-JP',{year:'numeric',month:'numeric',day:'numeric',weekday:'short'}))}s.innerHTML=`<h2>お受け取りについて</h2><form id="f"><label>受取日<select name="date">${dates.map(d=>`<option>${d}</option>`).join('')}</select></label><label>受取時間（仮）<select name="time">${['10:00','11:00','12:00','13:00','14:00','15:00','16:00'].map(t=>`<option>${t}</option>`).join('')}</select></label><label>苗字<input name="name" required maxlength="30" placeholder="例：山田"></label><label for="customerPhone">電話番号</label><small id="phoneHint" style="display:block;color:#644f41">ハイフンなしで入力してください。</small><input id="customerPhone" aria-describedby="phoneHint" name="phone" type="tel" inputmode="numeric" required pattern="0[0-9]{9,10}" title="0から始まる10桁または11桁の数字" placeholder="例：09000000000"><small>試作品では架空の情報をご入力ください。</small><label for="customerNote" style="display:block;margin-top:16px">お店へのひとこと（任意）</label><textarea id="customerNote" name="note" rows="3" aria-describedby="noteHint noteCount" placeholder="ご連絡事項があればご記入ください。"></textarea><span id="noteCount"></span><small id="noteHint">※必要に応じて、お店からショートメール（SMS）でご連絡します。</small><button class="full">注文内容を確認する</button></form><button class="full secondary" onclick="shop()">商品選択に戻る</button>`;for(const [k,v] of Object.entries(order)){if(s.querySelector(`[name=${k}]`))s.querySelector(`[name=${k}]`).value=v}const phone=s.querySelector('#customerPhone');
+function normalizePhone(){
+ const clean=v=>v.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[-‐‑‒–—―−ー－ 　]/g,'');
+ const raw=phone.value, digits=clean(raw);
+ if(raw!==digits){
+  const pos=clean(raw.slice(0,phone.selectionStart)).length;
+  phone.value=digits;phone.setSelectionRange(pos,pos);
+ }
+ phone.setCustomValidity(digits && !/^0[0-9]{9,10}$/.test(digits)?'0から始まる10桁または11桁の数字を入力してください。':'');
+}
+phone.addEventListener('input',e=>{if(!e.isComposing)normalizePhone()});
+phone.addEventListener('compositionend',normalizePhone);
+phone.addEventListener('change',normalizePhone);
+normalizePhone();
+const note=s.querySelector('#customerNote');
 function countNote(){
  const n=Array.from(note.value).length;
  const count=s.querySelector('#noteCount');
