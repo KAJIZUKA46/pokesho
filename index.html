@@ -18,6 +18,14 @@
 #ownerProductSettings input[type=checkbox] {width:auto;accent-color:#d95c13}
 #ownerProductSettings fieldset {min-width:0}
 #screen p {overflow-wrap:anywhere}
+
+#testCleanup {margin:12px 0;font-size:15px}
+#testCleanup summary,.orderContact summary {cursor:pointer;color:#704523}
+#testCleanup input {width:auto}
+#testCleanup label {padding:6px 0}
+.orderCard p {margin:5px 0}
+.orderContact {margin:6px 0;font-size:14px}
+.orderCard .cancelOne {margin:10px 0 2px;color:#8a361d;font-size:14px;padding:9px 12px}
 </style><main><header><img src="logo.png" alt="大南食品 ポケショ"><h1>大南食品</h1><p>私の定番、迷わずポチッと！</p></header><p class="notice">操作体験用・実際の注文や決済は行われません</p><section id="screen"></section><button class="full secondary" id="adminLink" onclick="location.hash='admin'">店主画面（試験用）</button></main><script>
 const products=[];let qty=products.map(()=>0),order={};const s=document.querySelector('#screen');const yen=n=>n.toLocaleString('ja-JP')+'円';const total=()=>products.reduce((a,p,i)=>a+p.price*qty[i],0);const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function items(){return products.map((p,i)=>qty[i]?`<p>${p.name} × ${qty[i]}　${yen(p.price*qty[i])}</p>`:'').join('')}
 function shop(){
@@ -388,6 +396,78 @@ new MutationObserver(function () {
 }).observe(s, {childList:true, subtree:true});
 </script>
 <script>
+function orderLabel(o) {
+  return 'DEMO-' + String(o.order_number).padStart(4,'0');
+}
+
+function canCancel(o) {
+  return o.payment_status === 'unpaid' && o.order_status === 'received';
+}
+
+function setupCancellation(data, token) {
+  const candidates = data.filter(o => canCancel(o) && !o.privacy_hold &&
+    Number(o.order_number) >= 1 && Number(o.order_number) <= 44);
+  const panel = s.querySelector('#testCleanup');
+  const current = () => ownerToken === token && location.hash === '#admin' && s.contains(panel);
+  let pending = false;
+
+  async function cancel(rows, batch) {
+    if (!current() || pending || !rows.length) return;
+    const list = rows.map(orderLabel).join('、');
+    const description = batch ? 'テスト注文 ' + rows.length + '件' :
+      rows[0].pickup_date + ' ' + rows[0].pickup_time.slice(0,5) + '　' + yen(rows[0].total_amount);
+    if (!confirm(description + '\n' + list +
+        '\n入金がないことを確認しましたか？\n取り消すと受付枠が戻り、履歴に移ります。元には戻せません。')) return;
+    pending = true;
+    const buttons = [...s.querySelectorAll('.cancelOne, #testCleanup button, .paymentAction')];
+    buttons.forEach(b => b.disabled = true);
+    try {
+      const response = await fetch(supabaseUrl + '/rest/v1/rpc/dainan_cancel_unpaid', {
+        method:'POST',
+        headers:{apikey:supabaseKey, Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
+        body:JSON.stringify({p_numbers:rows.map(o => Number(o.order_number)),p_batch:batch})
+      });
+      const result = await response.json();
+      if (!current()) return;
+      if (!response.ok || result !== rows.length) {
+        alert(result?.message === 'Order selection changed'
+          ? '注文の状態が変わったため、今回の取消は中止しました。'
+          : '取消結果を確認できません。最新の注文と履歴を確認してください。');
+      }
+    } catch {
+      if (current()) alert('通信が途切れました。取消結果を履歴で確認してください。');
+    }
+    if (current()) await showOwnerOrders();
+  }
+
+  s.querySelectorAll('.cancelOne').forEach(button => {
+    const row = data.find(o => String(o.order_number) === button.dataset.number);
+    if (row && canCancel(row)) button.onclick = () => cancel([row],false);
+  });
+  if (!candidates.length) return;
+  panel.hidden = false;
+  panel.innerHTML = `
+    <summary>テスト注文を整理（候補 ${candidates.length}件）</summary>
+    <p>受付番号1〜44の未決済・準備待ちが対象です。個人情報の削除を保留した注文は除きます。</p>
+    <label><input type="checkbox" id="allTests"> 全件を選択</label>
+    ${candidates.map(o => `<label><input type="checkbox" class="testPick">
+      ${orderLabel(o)}　${esc(o.pickup_date)}　${yen(o.total_amount)}</label>`).join('')}
+    <button type="button" class="full secondary" disabled>選んだ注文を取り消す</button>`;
+  const all = panel.querySelector('#allTests');
+  const picks = [...panel.querySelectorAll('.testPick')];
+  const submit = panel.querySelector('button');
+  const selected = () => candidates.filter((o,i) => picks[i].checked);
+  panel.onchange = event => {
+    if (event.target === all) picks.forEach(p => p.checked = all.checked);
+    const count = selected().length;
+    all.checked = count === picks.length;
+    all.indeterminate = count > 0 && !all.checked;
+    submit.disabled = pending || count === 0;
+    submit.textContent = '選んだ' + count + '件を取り消す';
+  };
+  submit.onclick = () => cancel(selected(),true);
+}
+
 showOwnerOrders = async function () {
   if (!ownerToken || location.hash !== '#admin') return;
 
@@ -427,14 +507,19 @@ showOwnerOrders = async function () {
       cancelled: 'キャンセル'
     };
 
+    const past = o => ['completed','cancelled'].includes(o.order_status);
+    const count = data.filter(o => !past(o)).length;
     s.innerHTML = `
       <h2>店主専用・注文管理</h2>
-      <p>登録注文：${data.length}件</p>
+      <p><b>対応中の注文：${count}件</b></p>
+      <details id="testCleanup" hidden></details>
+      <div id="planAnchor"></div>
 
       ${data.map(o => `
-        <article>
+        <article class="orderCard" data-history="${past(o)}">
           <div>
             <b>受付番号：DEMO-${String(o.order_number).padStart(4,'0')}</b>
+            <details class="orderContact"><summary>連絡先・個人情報</summary>
             <p>お名前：${esc(o.customer_name || '')}</p>
             <p>電話番号：${esc(o.phone || '')}</p>
             ${(o.customer_name || o.phone) && typeof o.privacy_hold === 'boolean' ? `
@@ -444,6 +529,7 @@ showOwnerOrders = async function () {
     ${o.privacy_hold ? '削除保留を解除する' : '個人情報の削除を保留する'}
   </button>
 ` : ''}
+            </details>
             <p><b>受取：${esc(o.pickup_date.replace(/-/g,'/'))}
             ${esc(o.pickup_time.slice(0,5))}</b></p>
 
@@ -454,13 +540,15 @@ showOwnerOrders = async function () {
 
             <p><b>合計：${yen(o.total_amount)}</b></p>
             <p>決済：${esc(payments[o.payment_status] || o.payment_status)}</p>
-            ${o.payment_status === 'unpaid' && o.order_status === 'received' ? `
-<button class="full"
+            ${canCancel(o) ? `
+<button class="full paymentAction"
 onclick="confirmOwnerPayment(${Number(o.order_number)}, this)">
 決済を確認する
 </button>
 ` : ''}
             <p>状況：${esc(statuses[o.order_status] || o.order_status)}</p>
+            ${canCancel(o) ? `<button type="button" class="secondary cancelOne"
+              data-number="${Number(o.order_number)}">この注文を取り消す</button>` : ''}
           </div>
         </article>
       `).join('')}
@@ -471,6 +559,7 @@ onclick="confirmOwnerPayment(${Number(o.order_number)}, this)">
       <button class="full secondary"
         onclick="ownerToken=null;admin()">ログアウト</button>
     `;
+    setupCancellation(data, token);
   } catch (e) {
     if (ownerToken !== token ||
         location.hash !== '#admin') return;
@@ -667,7 +756,9 @@ function showProductionPlan() {
     plan.id = 'productionPlan';
     plan.style.cssText =
       'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
-    cards[0].before(plan);
+    const anchor = document.getElementById('planAnchor');
+    if (anchor) anchor.append(plan);
+    else cards[0].before(plan);
   }
 
   const content = `
@@ -743,7 +834,9 @@ function showFutureProductionPlan() {
     plan.id = 'futureProductionPlan';
     plan.style.cssText =
       'background:#fff0dc;padding:16px;border-radius:12px;margin:16px 0;';
-    cards[0].before(plan);
+    const anchor = document.getElementById('planAnchor');
+    if (anchor) anchor.append(plan);
+    else cards[0].before(plan);
   }
 
   const content = '<h2>明日以降の製造予定</h2>' +
@@ -1639,15 +1732,7 @@ async function changePrivacyHold(number, hold, button) {
 
     if (!cards.length) return;
 
-    const past = cards.filter(card => {
-      const status = Array.from(card.querySelectorAll('p'))
-        .find(p => p.textContent.startsWith('状況：'));
-
-      return status && (
-        status.textContent.includes('引き渡し完了') ||
-        status.textContent.includes('キャンセル')
-      );
-    });
+    const past = cards.filter(card => card.dataset.history === 'true');
 
     if (!past.length) return;
 
