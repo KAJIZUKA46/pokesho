@@ -1914,11 +1914,12 @@ showOwnerOrders = async function () {
     }
   }
 
-  showOwnerOrders = async function () {
-    await showOrders();
-    const heading = s.querySelector('h2');
-    if (!ownerToken || location.hash !== '#admin' ||
-        heading?.textContent !== '店主専用・注文管理' ||
+    new MutationObserver(mountOrderSound).observe(s, {childList: true});
+  mountOrderSound();
+
+  function mountOrderSound() {
+    const productSettings = s.querySelector('#ownerProductSettings');
+    if (!ownerToken || location.hash !== '#admin' || !productSettings ||
         s.querySelector('#ownerOrderSound')) return;
 
     if (active && active.token !== ownerToken) stop();
@@ -1927,7 +1928,7 @@ showOwnerOrders = async function () {
     panel.innerHTML = `
       <button type="button" class="full secondary">通知音をオン</button>
       <p role="status"></p>`;
-    heading.after(panel);
+    productSettings.before(panel);
 
     const button = panel.querySelector('button');
     const status = panel.querySelector('p');
